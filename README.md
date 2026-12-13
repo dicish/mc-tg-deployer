@@ -124,6 +124,6 @@ docker compose --profile frp up -d --build
 ## Статус разработки
 
 - [x] Каркас проекта, Docker Compose, локальный Bot API, конфиги туннелей (`playit`, `frp`, `radmin-bridge`)
-- [ ] Движок управления Docker-контейнерами Minecraft, RCON и распаковкой архивов
-- [ ] Telegram-бот на `aiogram` (мастер создания + панель управления)
+- [x] Движок управления Docker-контейнерами Minecraft, RCON и распаковкой архивов
+- [x] Telegram-бот на `aiogram` (мастер создания + панель управления)
 - [ ] Тестирование и деплой на ноуте

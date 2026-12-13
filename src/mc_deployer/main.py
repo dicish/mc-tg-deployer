@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from aiogram import Bot, Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
+
+from mc_deployer.bot.handlers import common, create, manage
+from mc_deployer.bot.middlewares import AllowedUsersMiddleware
+from mc_deployer.config import Settings
+from mc_deployer.docker_mgr import DockerMinecraftManager
+from mc_deployer.storage import ServerStorage
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("mc_deployer")
+
+
+async def run() -> None:
+    settings = Settings()
+    if not settings.bot_token:
+        raise RuntimeError("BOT_TOKEN не задан. Заполни .env перед запуском.")
+
+    settings.servers_dir.mkdir(parents=True, exist_ok=True)
+    settings.backups_dir.mkdir(parents=True, exist_ok=True)
+
+    storage = ServerStorage(settings.state_file)
+    docker_mgr = DockerMinecraftManager(settings)
+
+    session: AiohttpSession | None = None
+    if settings.use_local_bot_api:
+        logger.info("Using local Telegram Bot API at %s", settings.local_bot_api_url)
+        api_server = TelegramAPIServer.from_base(settings.local_bot_api_url, is_local=True)
+        session = AiohttpSession(api=api_server)
+
+    bot = Bot(token=settings.bot_token, session=session)
+    dp = Dispatcher()
+
+    mw = AllowedUsersMiddleware(settings.allowed_users)
+    dp.message.middleware(mw)
+    dp.callback_query.middleware(mw)
+
+    dp["settings"] = settings
+    dp["storage"] = storage
+    dp["docker_mgr"] = docker_mgr
+
+    dp.include_router(common.router)
+    dp.include_router(create.router)
+    dp.include_router(manage.router)
+
+    logger.info("Starting mc-tg-deployer bot (tunnel_mode=%s)...", settings.tunnel_mode)
+    await dp.start_polling(bot)
+
+
+def main() -> None:
+    asyncio.run(run())
+
+
+if __name__ == "__main__":
+    main()
