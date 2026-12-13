@@ -121,6 +121,22 @@ docker compose --profile frp up -d --build
 
 ---
 
+## Прокси для Telegram (если на ноуте нет VPN)
+
+Если `api.telegram.org` не открывается напрямую с ноута, можно пустить через прокси **только Telegram** — игровой трафик Minecraft останется прямым без лишнего пинга.
+
+Добавь в `.env`:
+```env
+TG_PROXY_URL=http://user:pass@proxy-host:port
+# или SOCKS5:
+# TG_PROXY_URL=socks5://user:pass@proxy-host:port
+```
+
+- При `USE_LOCAL_BOT_API=true` прокси автоматически пробрасывается в контейнер `telegram-bot-api` (`TELEGRAM_PROXY`).
+- При `USE_LOCAL_BOT_API=false` прокси используется напрямую в `aiogram` через `aiohttp-socks`.
+
+---
+
 ## Статус разработки
 
 - [x] Каркас проекта, Docker Compose, локальный Bot API, конфиги туннелей (`playit`, `frp`, `radmin-bridge`)

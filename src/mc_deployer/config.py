@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     # Local Telegram Bot API
     use_local_bot_api: bool = True
     local_bot_api_url: str = "http://telegram-bot-api:8081"
+    tg_proxy_url: str = ""
 
     # Paths inside the bot container
     servers_dir: Path = Path("./servers")

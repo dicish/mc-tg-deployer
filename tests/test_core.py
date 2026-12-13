@@ -82,3 +82,10 @@ def test_network_connection_info() -> None:
     addr, hint = get_connection_info(s, 25565)
     assert addr == "play.example.joinmc.link"
     assert "playit.gg" in hint
+
+
+def test_mask_proxy_url() -> None:
+    from mc_deployer.main import mask_proxy_url
+
+    assert mask_proxy_url("socks5://user:secret123@1.2.3.4:1080") == "socks5://user:***@1.2.3.4:1080"
+    assert mask_proxy_url("http://proxy.local:8080") == "http://proxy.local:8080"

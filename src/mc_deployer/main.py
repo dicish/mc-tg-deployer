@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from urllib.parse import urlsplit
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -20,6 +21,37 @@ logging.basicConfig(
 logger = logging.getLogger("mc_deployer")
 
 
+def mask_proxy_url(url: str) -> str:
+    """Return proxy URL with password masked for safe logging."""
+    parts = urlsplit(url.strip())
+    if not parts.scheme:
+        return url
+    host_port = parts.hostname or ""
+    if parts.port:
+        host_port = f"{host_port}:{parts.port}"
+    if parts.username:
+        return f"{parts.scheme}://{parts.username}:***@{host_port}"
+    return f"{parts.scheme}://{host_port}"
+
+
+def build_bot_session(settings: Settings) -> AiohttpSession | None:
+    if settings.use_local_bot_api:
+        logger.info("Using local Telegram Bot API at %s", settings.local_bot_api_url)
+        if settings.tg_proxy_url.strip():
+            logger.info(
+                "Telegram proxy configured for telegram-bot-api container: %s",
+                mask_proxy_url(settings.tg_proxy_url),
+            )
+        api_server = TelegramAPIServer.from_base(settings.local_bot_api_url, is_local=True)
+        return AiohttpSession(api=api_server)
+
+    if settings.tg_proxy_url.strip():
+        logger.info("Using direct Telegram proxy: %s", mask_proxy_url(settings.tg_proxy_url))
+        return AiohttpSession(proxy=settings.tg_proxy_url.strip())
+
+    return None
+
+
 async def run() -> None:
     settings = Settings()
     if not settings.bot_token:
@@ -31,12 +63,7 @@ async def run() -> None:
     storage = ServerStorage(settings.state_file)
     docker_mgr = DockerMinecraftManager(settings)
 
-    session: AiohttpSession | None = None
-    if settings.use_local_bot_api:
-        logger.info("Using local Telegram Bot API at %s", settings.local_bot_api_url)
-        api_server = TelegramAPIServer.from_base(settings.local_bot_api_url, is_local=True)
-        session = AiohttpSession(api=api_server)
-
+    session = build_bot_session(settings)
     bot = Bot(token=settings.bot_token, session=session)
     dp = Dispatcher()
 
