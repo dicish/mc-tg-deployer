@@ -89,3 +89,18 @@ def test_mask_proxy_url() -> None:
 
     assert mask_proxy_url("socks5://user:secret123@1.2.3.4:1080") == "socks5://user:***@1.2.3.4:1080"
     assert mask_proxy_url("http://proxy.local:8080") == "http://proxy.local:8080"
+
+
+def test_upload_token_and_worker_session() -> None:
+    from mc_deployer.main import build_bot_session
+    from mc_deployer.web_upload import UploadTokenManager
+
+    mgr = UploadTokenManager(ttl_seconds=60)
+    ticket = mgr.create(slug="survival", kind="mods" if False else "addons", chat_id=12345)
+    assert mgr.get(ticket.token) is not None
+    assert mgr.get("invalid-token") is None
+
+    s = Settings(use_local_bot_api=False, bot_api_url="https://tg-proxy.example.workers.dev")
+    session = build_bot_session(s)
+    assert session is not None
+    assert "tg-proxy.example.workers.dev" in session.api.base

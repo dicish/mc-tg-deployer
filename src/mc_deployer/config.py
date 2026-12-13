@@ -18,10 +18,16 @@ class Settings(BaseSettings):
     bot_token: str = ""
     allowed_users: list[int] = []
 
-    # Local Telegram Bot API
-    use_local_bot_api: bool = True
+    # Telegram Bot API transport (Cloudflare Worker / Proxy / Local Bot API)
+    use_local_bot_api: bool = False
     local_bot_api_url: str = "http://telegram-bot-api:8081"
+    bot_api_url: str = ""
     tg_proxy_url: str = ""
+
+    # Built-in LAN Web Uploader (no 20 MB Telegram limit)
+    web_upload_enabled: bool = True
+    web_upload_port: int = 8090
+    web_upload_public_url: str = ""
 
     # Paths inside the bot container
     servers_dir: Path = Path("./servers")
@@ -38,7 +44,7 @@ class Settings(BaseSettings):
     auto_stop_others: bool = True
 
     # Networking
-    tunnel_mode: Literal["playit", "frp", "radmin", "zerotier", "manual"] = "playit"
+    tunnel_mode: Literal["playit", "frp", "radmin", "zerotier", "manual"] = "radmin"
     server_public_address: str = ""
     vpn_interface: str = ""
 

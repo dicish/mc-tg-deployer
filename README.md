@@ -114,7 +114,7 @@ docker compose --profile frp up -d --build
 1. **Мост через твой Windows-ПК** (если ты сам играешь с Windows, где стоит Radmin VPN):
    Запусти от имени Администратора скрипт `deploy/radmin-bridge/windows-bridge.ps1`:
    ```powershell
-   .\deploy\radmin-bridge\windows-bridge.ps1 -Action enable -LaptopIp 192.168.68.68 -Port 25565
+   powershell -ExecutionPolicy Bypass -File .\deploy\radmin-bridge\windows-bridge.ps1 -Action enable -LaptopIp 192.168.68.68 -Port 25565
    ```
    В `.env` укажи `TUNNEL_MODE=radmin` и `SERVER_PUBLIC_ADDRESS=<Radmin-IP-твоего-ПК>:25565`.
 2. **Linux-аналог Radmin VPN — ZeroTier / Tailscale:** ставится на ноут и друзьям за 1 минуту, работает напрямую без Windows-посредника (`TUNNEL_MODE=zerotier`).
@@ -134,6 +134,26 @@ TG_PROXY_URL=http://user:pass@proxy-host:port
 
 - При `USE_LOCAL_BOT_API=true` прокси автоматически пробрасывается в контейнер `telegram-bot-api` (`TELEGRAM_PROXY`).
 - При `USE_LOCAL_BOT_API=false` прокси используется напрямую в `aiogram` через `aiohttp-socks`.
+
+---
+
+## Cloudflare Worker + Веб-загрузчик (работа без VPN и без лимита 20 МБ)
+
+Если `api.telegram.org` не открывается с ноута напрямую и нет прокси/VPN:
+
+1. Зайди на [dash.cloudflare.com](https://dash.cloudflare.com/) → **Workers & Pages** → **Create Worker**.
+2. Вставь код из `deploy/cloudflare-worker/worker.js` и нажми **Deploy**.
+3. Скопируй выданный URL (`https://<name>.<subdomain>.workers.dev`) в `.env`:
+   ```env
+   USE_LOCAL_BOT_API=false
+   BOT_API_URL=https://<name>.<subdomain>.workers.dev
+   WEB_UPLOAD_ENABLED=true
+   WEB_UPLOAD_PORT=8090
+   WEB_UPLOAD_PUBLIC_URL=http://192.168.68.68:8090
+   ```
+4. Запусти `docker compose up -d --build`.
+
+Теперь бот работает 24/7 через бесплатный Cloudflare Worker, а для больших сборок модов и карт (хоть 5 ГБ) бот выдаёт временную ссылку на встроенную веб-страницу Drag & Drop на порту `8090`.
 
 ---
 

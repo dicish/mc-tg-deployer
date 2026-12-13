@@ -23,6 +23,7 @@ from mc_deployer.docker_mgr import DockerMinecraftManager
 from mc_deployer.models import ServerConfig, ServerCore, slugify_name
 from mc_deployer.network import get_connection_info
 from mc_deployer.storage import ServerStorage
+from mc_deployer.web_upload import WebUploadServer
 
 router = Router()
 
@@ -134,6 +135,7 @@ async def step_online_mode(
     settings: Settings,
     storage: ServerStorage,
     docker_mgr: DockerMinecraftManager,
+    upload_server: WebUploadServer,
 ) -> None:
     online = callback.data.split(":", 1)[1] == "true"
     data = await state.get_data()
@@ -158,8 +160,9 @@ async def step_online_mode(
         if callback.message:
             await callback.message.edit_text(
                 "<b>Шаг 6/6: Карта мира</b>\n\n"
-                "Отправь <code>.zip</code> архив с картой (до 2 ГБ) или нажми «Пропустить», "
-                "чтобы сгенерировать новый мир:",
+                "• До 20 МБ — кидай <code>.zip</code> прямо сюда.\n"
+                f"• Большой архив (без лимита) — загрузи через браузер:\n{upload_server.create_upload_url(server.slug, 'world', callback.message.chat.id, True)}\n\n"
+                "Или нажми «Пропустить», чтобы сгенерировать новый мир:",
                 parse_mode="HTML",
                 reply_markup=skip_or_done_kb("create:finish", "🚀 Пропустить и запустить"),
             )
@@ -169,8 +172,9 @@ async def step_online_mode(
         if callback.message:
             await callback.message.edit_text(
                 f"<b>Шаг 6/6: Загрузка ({kind})</b>\n\n"
-                f"Отправь <code>.zip</code> архив или отдельные <code>.jar</code> файлы ({kind}, до 2 ГБ). "
-                "Можно отправить несколько сообщений подряд, а потом нажать «Далее».",
+                f"• До 20 МБ — кидай <code>.zip</code> / <code>.jar</code> прямо сюда.\n"
+                f"• Большая сборка (без лимита) — загрузи через браузер:\n{upload_server.create_upload_url(server.slug, 'addons', callback.message.chat.id, True)}\n\n"
+                "Когда закончишь — нажми «Далее».",
                 parse_mode="HTML",
                 reply_markup=skip_or_done_kb("create:to_world", "➡️ Далее (к карте)"),
             )
@@ -218,14 +222,22 @@ async def step_upload_addons(
 
 
 @router.callback_query(CreateServerState.addons, F.data == "create:to_world")
-async def step_to_world(callback: CallbackQuery, state: FSMContext) -> None:
+async def step_to_world(
+    callback: CallbackQuery,
+    state: FSMContext,
+    upload_server: WebUploadServer,
+) -> None:
+    data = await state.get_data()
+    slug = data.get("created_slug", "")
     await state.set_state(CreateServerState.world)
     await callback.answer()
     if callback.message:
+        web_link = upload_server.create_upload_url(slug, "world", callback.message.chat.id, True)
         await callback.message.edit_text(
             "🗺 <b>Карта мира (опционально)</b>\n\n"
-            "Отправь <code>.zip</code> архив с картой (должен содержать <code>level.dat</code>) "
-            "или нажми кнопку ниже, чтобы сгенерировать новый мир и сразу запустить сервер:",
+            "• До 20 МБ — кидай <code>.zip</code> (с <code>level.dat</code>) прямо сюда.\n"
+            f"• Большая карта (без лимита) — загрузи через браузер:\n{web_link}\n\n"
+            "Или нажми кнопку ниже, чтобы запустить сервер:",
             parse_mode="HTML",
             reply_markup=skip_or_done_kb("create:finish", "🚀 Запустить сервер"),
         )

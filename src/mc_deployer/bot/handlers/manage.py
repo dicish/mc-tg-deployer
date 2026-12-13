@@ -23,6 +23,7 @@ from mc_deployer.docker_mgr import DockerMinecraftManager
 from mc_deployer.models import ServerConfig
 from mc_deployer.network import get_connection_info
 from mc_deployer.storage import ServerStorage
+from mc_deployer.web_upload import WebUploadServer
 
 router = Router()
 
@@ -252,14 +253,21 @@ async def exec_rcon(
 
 
 @router.callback_query(F.data.startswith("srv:addons:"))
-async def ask_addons(callback: CallbackQuery, state: FSMContext) -> None:
+async def ask_addons(
+    callback: CallbackQuery,
+    state: FSMContext,
+    upload_server: WebUploadServer,
+) -> None:
     slug = callback.data.split(":", 2)[2]
     await state.set_state(ManageServerState.waiting_addons)
     await state.update_data(target_slug=slug)
     await callback.answer()
     if callback.message:
+        web_link = upload_server.create_upload_url(slug, "addons", callback.message.chat.id)
         await callback.message.answer(
-            "📦 Отправь <code>.zip</code> архив с модами/плагинами или <code>.jar</code> файл (до 2 ГБ).\n"
+            "📦 <b>Загрузка модов/плагинов</b>\n\n"
+            "• До 20 МБ — кидай <code>.zip</code> / <code>.jar</code> прямо в чат.\n"
+            f"• Большой архив (без лимита) — через браузер:\n{web_link}\n\n"
             "После загрузки сделай рестарт сервера. Отмена: /cancel",
             parse_mode="HTML",
         )
@@ -306,14 +314,21 @@ async def upload_addons_existing(
 
 
 @router.callback_query(F.data.startswith("srv:world:"))
-async def ask_world(callback: CallbackQuery, state: FSMContext) -> None:
+async def ask_world(
+    callback: CallbackQuery,
+    state: FSMContext,
+    upload_server: WebUploadServer,
+) -> None:
     slug = callback.data.split(":", 2)[2]
     await state.set_state(ManageServerState.waiting_world)
     await state.update_data(target_slug=slug)
     await callback.answer()
     if callback.message:
+        web_link = upload_server.create_upload_url(slug, "world", callback.message.chat.id)
         await callback.message.answer(
-            "🗺 Отправь <code>.zip</code> архив с картой (содержащий <code>level.dat</code>, до 2 ГБ).\n"
+            "🗺 <b>Загрузка карты</b>\n\n"
+            "• До 20 МБ — кидай <code>.zip</code> (с <code>level.dat</code>) прямо в чат.\n"
+            f"• Большая карта (без лимита) — через браузер:\n{web_link}\n\n"
             "⚠️ Текущая папка <code>world/</code> будет заменена! Лучше остановить сервер перед загрузкой.\n"
             "Отмена: /cancel",
             parse_mode="HTML",

@@ -13,6 +13,7 @@ from mc_deployer.bot.middlewares import AllowedUsersMiddleware
 from mc_deployer.config import Settings
 from mc_deployer.docker_mgr import DockerMinecraftManager
 from mc_deployer.storage import ServerStorage
+from mc_deployer.web_upload import WebUploadServer
 
 logging.basicConfig(
     level=logging.INFO,
@@ -37,17 +38,21 @@ def mask_proxy_url(url: str) -> str:
 def build_bot_session(settings: Settings) -> AiohttpSession | None:
     if settings.use_local_bot_api:
         logger.info("Using local Telegram Bot API at %s", settings.local_bot_api_url)
-        if settings.tg_proxy_url.strip():
-            logger.info(
-                "Telegram proxy configured for telegram-bot-api container: %s",
-                mask_proxy_url(settings.tg_proxy_url),
-            )
         api_server = TelegramAPIServer.from_base(settings.local_bot_api_url, is_local=True)
         return AiohttpSession(api=api_server)
 
-    if settings.tg_proxy_url.strip():
-        logger.info("Using direct Telegram proxy: %s", mask_proxy_url(settings.tg_proxy_url))
-        return AiohttpSession(proxy=settings.tg_proxy_url.strip())
+    api_server = None
+    if settings.bot_api_url.strip():
+        base = settings.bot_api_url.strip().rstrip("/")
+        logger.info("Using custom Telegram Bot API endpoint: %s", base)
+        api_server = TelegramAPIServer.from_base(base)
+
+    proxy = settings.tg_proxy_url.strip() or None
+    if proxy:
+        logger.info("Using direct Telegram proxy: %s", mask_proxy_url(proxy))
+
+    if api_server or proxy:
+        return AiohttpSession(api=api_server, proxy=proxy)
 
     return None
 
@@ -67,6 +72,9 @@ async def run() -> None:
     bot = Bot(token=settings.bot_token, session=session)
     dp = Dispatcher()
 
+    upload_server = WebUploadServer(settings, storage, docker_mgr, bot)
+    await upload_server.start()
+
     mw = AllowedUsersMiddleware(settings.allowed_users)
     dp.message.middleware(mw)
     dp.callback_query.middleware(mw)
@@ -74,13 +82,21 @@ async def run() -> None:
     dp["settings"] = settings
     dp["storage"] = storage
     dp["docker_mgr"] = docker_mgr
+    dp["upload_server"] = upload_server
 
     dp.include_router(common.router)
     dp.include_router(create.router)
     dp.include_router(manage.router)
 
-    logger.info("Starting mc-tg-deployer bot (tunnel_mode=%s)...", settings.tunnel_mode)
-    await dp.start_polling(bot)
+    logger.info(
+        "Starting mc-tg-deployer bot (tunnel_mode=%s, web_upload=%s)...",
+        settings.tunnel_mode,
+        upload_server.base_url() if settings.web_upload_enabled else "disabled",
+    )
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await upload_server.stop()
 
 
 def main() -> None:
