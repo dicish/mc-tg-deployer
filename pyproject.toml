@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mc-tg-deployer"
+version = "0.1.0"
+description = "Telegram bot to deploy and manage Dockerized Minecraft servers on a home laptop/server"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "aiogram>=3.13.0",
+    "docker>=7.1.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.5.0",
+    "aiofiles>=24.1.0",
+    "psutil>=6.0.0",
+    "mcrcon>=0.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"

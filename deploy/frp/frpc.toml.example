@@ -1,0 +1,13 @@
+# Copy to deploy/frp/frpc.toml and fill in your VPS IP and secret token
+serverAddr = "YOUR_VPS_IP"
+serverPort = 7000
+
+auth.method = "token"
+auth.token = "CHANGE_ME_STRONG_SECRET_TOKEN"
+
+[[proxies]]
+name = "minecraft-tcp"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25565
+remotePort = 25565

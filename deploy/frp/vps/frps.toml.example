@@ -1,0 +1,5 @@
+# Copy to frps.toml on your VPS
+bindPort = 7000
+
+auth.method = "token"
+auth.token = "CHANGE_ME_STRONG_SECRET_TOKEN"
